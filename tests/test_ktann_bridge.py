@@ -231,7 +231,11 @@ class BridgeTests(unittest.TestCase):
         self.assertTrue(report["ready"])
         self.assertEqual(report["records"], 200)
         self.assertEqual(report["build_mode"], "bulk")
-        self.assertGreater(report["bulk_build"]["forest_seconds"], 0)
+        self.assertTrue(report["bulk_build"]["in_memory_mode"])
+        self.assertEqual(report["bulk_build"]["scratch_written_bytes"], 0)
+        self.assertEqual(report["bulk_build"]["peak_scratch_bytes"], 0)
+        self.assertGreater(report["bulk_build"]["emit_seconds"], 0)
+        self.assertGreater(report["bulk_build"]["validate_publish_cleanup_seconds"], 0)
         self.assertEqual(report["searches"], 40)
         self.assertEqual(report["bulk_build"]["refinement_rounds"], 2)
         self.assertEqual(report["bulk_build"]["refinement_memory_bytes"], 32 << 30)
@@ -243,18 +247,19 @@ class BridgeTests(unittest.TestCase):
         self.client()
         self.stop()
 
-    def test_bulk_captures_canonical_input_before_optimize(self):
+    def test_bulk_captures_segmented_input_and_reclaims_source_on_optimize(self):
         client = self.client(MetricType.L2, companion=False)
         bulk_root = next(self.scratch.glob("ktann-vdbbench-*")) / "bulk"
         source = bulk_root / "source"
         with client.init():
             vectors = [[float(i), 1.0, 2.0, 3.0] for i in range(80)]
             self.assertEqual(client.insert_embeddings(vectors, list(range(80))), (80, None))
+            self.assertTrue(source.is_dir())
             self.assertTrue((source / "data.partial").exists())
             self.assertFalse((source / "manifest.bin").exists())
             self.assertFalse((bulk_root / "input.bin").exists())
             client.optimize(80)
-            self.assertTrue((source / "manifest.bin").exists())
+            self.assertFalse(source.exists())
             self.assertEqual(client.search_embedding(vectors[7], 1), [7])
 
     def test_binary_insert_rejects_invalid_tail_without_losing_confirmed_prefix(self):

@@ -24,11 +24,11 @@ class KTANNTypedDict(CommonTypedDict):
 @click_parameter_decorators_from_typed_dict(KTANNTypedDict)
 def KTANN(**parameters: Unpack[KTANNTypedDict]):
     if parameters["case_type"] not in {
-        "Performance768D1M", "Performance768D1M1P", "Performance768D1M99P",
+        "Performance768D10M", "Performance768D1M", "Performance768D1M1P", "Performance768D1M99P",
         "PerformanceCustomDataset", "LabelFilterPerformanceCase",
     }:
         raise click.UsageError(
-            "KTANN bridge supports Cohere 1M (including numeric and label filters) and custom ANN performance cases"
+            "KTANN bridge supports Cohere 10M, Cohere 1M (including numeric and label filters) and custom ANN performance cases"
         )
     if parameters["case_type"] == "LabelFilterPerformanceCase":
         from ...dataset import DatasetWithSizeType

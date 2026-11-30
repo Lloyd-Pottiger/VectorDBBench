@@ -55,13 +55,27 @@ KTANN_TEST_BACKEND=foundationdb python -m unittest discover \
 Insert batches use binary float32 frames (at most 50 records), while control and
 search requests remain JSON. Update this client and the bridge together; the
 bridge rejects JSON inserts. Vectors are converted and checked once with NumPy;
-unknown outcomes are never automatically replayed. Receipt directly writes canonical input frames. Optimize seals the input,
-constructs and refines the forest, then encodes, loads and publishes the index.
-Zero refinement rounds refresh centroids without moving records. The positive
-`--refinement-memory-bytes` limit accounts for retained inputs, topology and
-refinement planning; it is not a process RSS limit. It applies in every routing
-mode. Budget failures are terminal for this case; restart with adequate resources.
-Search is gated until publication and any global router preparation complete.
+unknown outcomes are never automatically replayed. Receipt writes segmented
+canonical `InputSnapshot` frames (`seg-{i:08x}.bin`) and SHA-256 digests.
+Optimize seals the snapshot, runs the sharded direct-emission Bulk Build
+pipeline (construction, bounded halo refinement, direct serving KV emission,
+and frozen slice validation), publishes the Active index atomically, and
+reclaims the staged source segments and workspace. Zero refinement rounds
+refresh centroids without moving records. The positive
+`--refinement-memory-bytes` control sets `BulkWorkerOptions::memory_bytes`
+(it is not a process RSS limit): ample budgets run the zero-disk resident path
+(`in_memory_mode = true`), while tighter budgets automatically spill bounded
+Coarse Shards to the temporary workspace directory. Budget or duplicate-ID
+failures are terminal for the case; restart with adequate resources.
 
-Duplicate IDs may fail at Optimize. Source snapshots are temporary and removed
-on normal shutdown; a crash may leave temporary files behind.
+Bridge reports expose `bulk_build` fields including `in_memory_mode`,
+`scratch_written_bytes`, `peak_scratch_bytes`, `plan_seconds`,
+`ingest_seconds`, `construct_seconds`, `refine_seconds`, `emit_seconds`,
+`prepare_load_seconds`, and `validate_publish_cleanup_seconds`. The bridge
+defaults to a `64 GiB` scratch quota; `Performance768D10M` is accepted by the
+CLI, but successful execution still requires sufficient RAM, disk, and scratch
+capacity. Search is gated until publication completes.
+
+Duplicate IDs fail at Optimize. Source snapshots are temporary and reclaimed
+after publication or on normal shutdown; a crash may leave temporary files
+behind.

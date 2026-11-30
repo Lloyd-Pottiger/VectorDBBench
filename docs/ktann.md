@@ -6,7 +6,7 @@ Update the client and bridge together: their private protocol is unversioned.
 
 Supported filters are `NonFilter`, `NumGE` on signed 64-bit `id`, and `StrEqual`
 on UTF-8 string `labels`. Filtering uses native KTANN predicates, not result
-post-processing. The CLI exposes Cohere 1M unfiltered/numeric cases, custom
+post-processing. The CLI exposes Cohere 10M unfiltered and Cohere 1M unfiltered/numeric cases, custom
 unfiltered ANN cases, and `LabelFilterPerformanceCase` for CohereMedium with its
 registered official label percentages. Multitenant and scalar payload retrieval
 are not supported.
@@ -19,10 +19,13 @@ vectordbbench ktann --socket-path /tmp/ktann-bench.sock \
   --refinement-rounds 2 --refinement-memory-bytes 12884901888
 ```
 
-The 12 GiB refinement admission budget covers this 1M workload; retained-input
-accounting alone requires about 9.57 GiB before partition plans. It is not an
-RSS reservation, and tree/serving budgets are separate. A 1 GiB refinement budget
-is insufficient.
+`--refinement-memory-bytes` sets the Bulk Build worker's working-memory budget
+(`BulkWorkerOptions::memory_bytes`); it is not a process RSS reservation. Ample
+budgets (e.g. `>= ~4 GiB` on Cohere 1M) run the zero-disk resident fast path
+(`in_memory_mode = true`, `0 B` workspace scratch writes), while tighter budgets
+(e.g. `512 MiB`) automatically spill bounded Coarse Shards to the temporary
+workspace directory. The command above is a configuration example, not a
+capacity measurement across all scales.
 
 Here 0.01 means approximately 1% match `labels == "label_1p"`; use the official
 `neighbors_labels_label_1p.parquet`, not numeric ground truth. DatasetManager
